@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Petrol Price Forecaster</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#F4F6F8;--surface:#FFFFFF;--ink:#12202B;--muted:#5B6B78;--line:#D5DCE3;--accent:#0E7C86;--amber:#C2410C;--warn:#9A3412;--warnbg:#FFEDD5;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1A22;--surface:#16252F;--ink:#E6EDF2;--muted:#93A4B1;--line:#2A3C48;--accent:#3CC1CC;--amber:#F59E5B;--warn:#FDBA74;--warnbg:#3B2412;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F1A22;--surface:#16252F;--ink:#E6EDF2;--muted:#93A4B1;--line:#2A3C48;--accent:#3CC1CC;--amber:#F59E5B;--warn:#FDBA74;--warnbg:#3B2412;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:940px;margin:0 auto;padding:28px 18px 56px}
+h1{font-size:clamp(26px,4.4vw,38px);line-height:1.15;margin:0 0 10px;font-weight:600;letter-spacing:-.01em;max-width:18ch}
+h2{font-size:19px;margin:0 0 4px;font-weight:600}
+.lede,.sub{color:var(--muted);max-width:64ch;margin:0 0 20px}.sub{margin:0 0 14px;font-size:15px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:20px;margin:0 0 22px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 24px}@media(max-width:620px){.grid{grid-template-columns:1fr}}
+fieldset{border:0;margin:0;padding:0}legend{font-weight:600;margin:0 0 8px;padding:0}
+label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 8px;font-size:15px}
+input{width:110px;font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);text-align:right}
+input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+button{font:inherit;font-size:15px;padding:9px 18px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+button.go{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 0 14px}@media(max-width:620px){.pair{grid-template-columns:1fr}}
+.m{border:1px solid var(--line);border-top:4px solid var(--c);border-radius:8px;padding:14px 16px}.m small{color:var(--muted);font-size:13px;display:block}.m h3{margin:2px 0 8px;font-size:16px;font-weight:600}
+.m b{display:block;font-size:clamp(34px,7vw,48px);line-height:1.05;font-weight:600;letter-spacing:-.02em}.m span{display:block;color:var(--muted);font-size:14px;margin-top:4px}
+.m.win{background:var(--bg)}.act{margin:10px 0 0;padding:8px 12px;border-radius:8px;background:var(--bg);font-size:15px}
+td.b{font-weight:600;color:var(--accent)}
+.analysis p{margin:0 0 10px;max-width:68ch}
+.warn{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:15px}
+.box{position:relative;height:300px}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:420px;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-weight:500;font-size:14px}
+ul{margin:8px 0 0;padding-left:20px;color:var(--muted)}li{margin:4px 0}footer{color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>What will petrol cost next week?</h1>
+<p class="lede">Enter recent petrol prices (Ahmedabad, rupees per litre) and Brent crude prices (US dollars per barrel). A statistical ARIMA-type model and a machine-learning model each forecast next week, and you can compare how accurate they have been.</p>
+
+<section>
+<h2>Your inputs</h2>
+<p class="sub">Weeks are counted back from the week you want to forecast. The boxes start with the latest week in the project data.</p>
+<form id="f" onsubmit="return false">
+<div class="grid">
+<fieldset><legend>Petrol price (Rs/litre)</legend>
+<label>1 week ago<input id="p1" type="number" step="0.01" inputmode="decimal"></label>
+<label>2 weeks ago<input id="p2" type="number" step="0.01" inputmode="decimal"></label>
+<label>3 weeks ago<input id="p3" type="number" step="0.01" inputmode="decimal"></label></fieldset>
+<fieldset><legend>Brent crude (USD/barrel)</legend>
+<label>1 week ago<input id="b1" type="number" step="0.01" inputmode="decimal"></label>
+<label>2 weeks ago<input id="b2" type="number" step="0.01" inputmode="decimal"></label>
+<label>3 weeks ago<input id="b3" type="number" step="0.01" inputmode="decimal"></label>
+<label>4 weeks ago<input id="b4" type="number" step="0.01" inputmode="decimal"></label></fieldset>
+</div>
+<label style="margin-top:6px;max-width:420px">Actual price next week (optional, to score the models)<input id="act" type="number" step="0.01" inputmode="decimal"></label>
+<div class="row"><button class="go" id="go">Get forecast</button><button id="reset" type="button">Use latest data</button></div>
+</form>
+</section>
+
+<div id="out" hidden>
+<section>
+<h2>Next week’s forecast: two models side by side</h2>
+<p class="sub">Same inputs, two different approaches. Each range uses that model’s own typical error on unseen weeks.</p>
+<div class="pair" id="pair"></div>
+<p class="sub" id="base"></p>
+<div id="actbox"></div>
+<div class="analysis" id="an"></div>
+</section>
+<section>
+<h2>Where the forecasts sit in the history</h2>
+<div class="box"><canvas id="c1" role="img" aria-label="Petrol price history with both model forecasts"></canvas></div>
+</section>
+<section>
+<h2>What if crude moved last week?</h2>
+<p class="sub">Forecast for next week if last week’s Brent price had been higher or lower than the value you entered.</p>
+<div class="box"><canvas id="c2" role="img" aria-label="Forecast sensitivity to a change in Brent crude"></canvas></div>
+</section>
+</div>
+
+<section>
+<h2>Prediction accuracy: ARIMA vs machine learning</h2>
+<p class="sub" id="verdict"></p>
+<div class="wrap"><table id="acc"></table></div>
+<p class="sub" style="margin-top:14px">Backtest: both models predicted each of the last 29 weeks of the data, one week ahead, without having seen those weeks.</p>
+<div class="box"><canvas id="c3" role="img" aria-label="Actual petrol price versus the two models over the test weeks"></canvas></div>
+<p class="sub" style="margin-top:18px">Walk-forward test: five separate 15-week periods, with the models retrained each time (RMSE per period, lower is better).</p>
+<div class="box" style="height:260px"><canvas id="c4" role="img" aria-label="RMSE per validation period for each model"></canvas></div>
+<ul>
+<li>Trained on Ahmedabad petrol and Brent weekly data, April 2019 to January 2022 (141 weeks).</li>
+<li>ARIMA model: ARIMAX(1,1,0), a classical time-series model that also uses Brent. ML model: ridge regression on three petrol lags and four Brent lags.</li>
+<li>Inputs outside the training ranges (petrol Rs 67 to 105, Brent $15 to $90) can give unreliable results.</li>
+<li>Student research project, not financial advice.</li>
+</ul>
+</section>
+<footer>Final year project: time series forecasting, ARIMA vs machine learning.</footer>
+</main>
+<script>
+const D={"ridge":{"mean":[80.70875886524821,80.5301489361702,80.35521276595743,58.642446808510634,58.515021276595746,58.41587943262412,58.35473758865248],"scale":[11.193154949748891,11.162818611837995,11.126176596515908,16.131096579937896,15.958242481959674,15.832163048714044,15.761277230099346],"coef":[7.3672640533060205,-11.251769707229958,3.8549605722556644,1.0765086150767873,-0.6073439169706027,-0.5265552949851727,0.010417403130405178],"intercept":0.18847517730495597},"arx":{"b1":0.06908742112161396,"b2":0.0646567837628375,"phi":0.53464058645985},"range":{"petrol_price":[67.172,104.933],"brent_usd":[14.703,89.788]},"hist_dates":["2019-05-26","2019-06-02","2019-06-09","2019-06-16","2019-06-23","2019-06-30","2019-07-07","2019-07-14","2019-07-21","2019-07-28","2019-08-04","2019-08-11","2019-08-18","2019-08-25","2019-09-01","2019-09-08","2019-09-15","2019-09-22","2019-09-29","2019-10-06","2019-10-13","2019-10-20","2019-10-27","2019-11-03","2019-11-10","2019-11-17","2019-11-24","2019-12-01","2019-12-08","2019-12-15","2019-12-22","2019-12-29","2020-01-05","2020-01-12","2020-01-19","2020-01-26","2020-02-02","2020-02-09","2020-02-16","2020-02-23","2020-03-01","2020-03-08","2020-03-15","2020-03-22","2020-03-29","2020-04-05","2020-04-12","2020-04-19","2020-04-26","2020-05-03","2020-05-10","2020-05-17","2020-05-24","2020-05-31","2020-06-07","2020-06-14","2020-06-21","2020-06-28","2020-07-05","2020-07-12","2020-07-19","2020-07-26","2020-08-02","2020-08-09","2020-08-16","2020-08-23","2020-08-30","2020-09-06","2020-09-13","2020-09-20","2020-09-27","2020-10-04","2020-10-11","2020-10-18","2020-10-25","2020-11-01","2020-11-08","2020-11-15","2020-11-22","2020-11-29","2020-12-06","2020-12-13","2020-12-20","2020-12-27","2021-01-03","2021-01-10","2021-01-17","2021-01-24","2021-01-31","2021-02-07","2021-02-14","2021-02-21","2021-02-28","2021-03-07","2021-03-14","2021-03-21","2021-03-28","2021-04-04","2021-04-11","2021-04-18","2021-04-25","2021-05-02","2021-05-09","2021-05-16","2021-05-23","2021-05-30","2021-06-06","2021-06-13","2021-06-20","2021-06-27","2021-07-04","2021-07-11","2021-07-18","2021-07-25","2021-08-01","2021-08-08","2021-08-15","2021-08-22","2021-08-29","2021-09-05","2021-09-12","2021-09-19","2021-09-26","2021-10-03","2021-10-10","2021-10-17","2021-10-24","2021-10-31","2021-11-07","2021-11-14","2021-11-21","2021-11-28","2021-12-05","2021-12-12","2021-12-19","2021-12-26","2022-01-02","2022-01-09","2022-01-16","2022-01-23","2022-01-30"],"hist_p":[68.71,69.11,68.46,67.72,67.48,67.65,69.17,70.37,70.72,70.71,70.15,69.58,69.35,69.31,69.43,69.33,69.3,70.19,71.57,71.71,70.91,70.68,70.54,70.26,70.12,70.86,71.63,72.11,72.23,72.25,72.0,72.08,72.62,73.18,72.83,71.88,70.78,70.13,69.38,69.36,69.36,68.72,67.66,67.17,67.22,67.27,67.32,67.37,67.42,67.47,67.53,67.58,67.63,67.68,67.73,69.96,75.06,77.47,77.9,77.93,77.95,77.98,78.01,78.03,78.06,78.56,79.29,79.5,79.39,78.82,78.54,78.56,78.58,78.6,78.62,78.64,78.66,78.68,78.74,79.23,80.14,81.05,81.05,81.05,81.05,81.39,81.88,82.67,83.48,83.91,85.09,87.03,88.08,88.29,88.29,88.29,88.05,87.73,87.7,87.61,87.55,87.55,88.09,89.23,90.02,90.7,91.65,92.7,93.72,94.7,95.87,97.26,98.3,98.65,98.65,98.65,98.65,98.63,98.38,98.22,98.05,98.05,98.05,98.54,100.01,101.6,103.24,104.93,100.0,95.11,95.11,95.11,95.11,95.11,95.11,95.11,95.11,95.11,95.11,95.11,95.11],"hist_b":[70.06,68.39,63.42,63.17,64.6,66.8,63.95,66.17,62.89,62.7,62.17,57.34,58.47,59.31,60.17,60.53,62.31,65.46,62.96,59.2,59.74,59.5,61.12,60.21,62.28,62.78,64.07,64.67,65.22,66.77,68.83,68.86,68.3,67.6,64.09,61.38,58.34,54.58,55.91,58.61,53.3,49.24,33.3,25.62,23.51,20.32,21.55,19.96,14.7,17.46,23.85,28.97,33.9,33.84,39.12,39.24,41.34,41.49,42.48,43.12,43.44,43.49,43.2,44.27,44.63,44.55,45.25,42.81,39.26,41.17,40.9,39.42,41.22,41.33,40.92,37.46,38.48,41.77,43.23,46.56,48.19,49.52,51.37,50.72,50.99,53.94,55.21,55.23,55.2,58.58,61.51,63.6,65.86,67.09,68.36,65.51,62.87,63.75,62.13,65.06,65.46,67.18,68.74,68.88,67.26,69.12,70.66,71.63,73.11,75.7,76.62,76.42,75.42,72.96,76.32,71.91,71.04,67.34,71.37,72.92,72.14,74.27,75.92,78.72,82.06,84.1,85.11,83.83,82.5,83.25,81.23,77.99,70.92,74.84,73.54,74.29,77.06,81.01,85.67,89.33,89.79],"last":{"p1":95.11,"p2":95.11,"p3":95.11,"b1":89.788,"b2":89.327,"b3":85.669,"b4":81.01},"bt":{"dates":["2021-07-18","2021-07-25","2021-08-01","2021-08-08","2021-08-15","2021-08-22","2021-08-29","2021-09-05","2021-09-12","2021-09-19","2021-09-26","2021-10-03","2021-10-10","2021-10-17","2021-10-24","2021-10-31","2021-11-07","2021-11-14","2021-11-21","2021-11-28","2021-12-05","2021-12-12","2021-12-19","2021-12-26","2022-01-02","2022-01-09","2022-01-16","2022-01-23","2022-01-30"],"actual":[98.3,98.65,98.65,98.65,98.65,98.63,98.38,98.22,98.05,98.05,98.05,98.54,100.01,101.6,103.24,104.93,100.0,95.11,95.11,95.11,95.11,95.11,95.11,95.11,95.11,95.11,95.11,95.11,95.11],"naive":[97.26,98.3,98.65,98.65,98.65,98.65,98.63,98.38,98.22,98.05,98.05,98.05,98.54,100.01,101.6,103.24,104.93,100.0,95.11,95.11,95.11,95.11,95.11,95.11,95.11,95.11,95.11,95.11,95.11],"arx":[98.1,98.89,98.74,98.8,98.61,98.36,98.58,98.36,98.45,97.78,98.08,98.22,98.97,101.16,102.73,104.3,105.94,96.57,91.92,95.08,94.86,94.74,95.26,95.43,94.96,95.32,95.36,95.34,95.26],"ridge":[98.13,98.78,98.68,98.91,98.81,98.67,98.7,98.58,98.7,98.2,98.42,98.47,99.31,101.4,102.72,104.27,105.85,96.17,93.39,96.71,95.09,94.88,95.36,95.49,95.29,95.53,95.64,95.69,95.64]},"folds":[{"start":"30 Aug 2020","naive":0.371,"arx":0.243,"ridge":0.233},{"start":"13 Dec 2020","naive":0.773,"arx":0.427,"ridge":0.518},{"start":"28 Mar 2021","naive":0.74,"arx":0.333,"ridge":0.422},{"start":"11 Jul 2021","naive":0.739,"arx":0.384,"ridge":0.337},{"start":"24 Oct 2021","naive":1.894,"arx":1.809,"ridge":1.681}]};
+const ids=['p1','p2','p3','b1','b2','b3','b4'];
+function calc(v){
+ const a=D.arx,r=D.ridge;
+ const naive=v.p1;
+ const brentPush=a.b1*(v.b1-v.b2)+a.b2*(v.b2-v.b3);
+ const momentum=a.phi*((v.p1-v.p2)-a.b1*(v.b2-v.b3)-a.b2*(v.b3-v.b4));
+ const arx=v.p1+brentPush+momentum;
+ const x=[v.p1,v.p2,v.p3,v.b1,v.b2,v.b3,v.b4];
+ let d=r.intercept;for(let i=0;i<7;i++)d+=r.coef[i]*(x[i]-r.mean[i])/r.scale[i];
+ return {naive,arx,ridge:v.p1+d,brentPush,momentum};
+}
+//END_CALC
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const f2=x=>x.toFixed(2), sg=x=>(x>=0?'+':'−')+Math.abs(x).toFixed(2);
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const M={arx:{n:'ARIMAX (ARIMA + Brent)',k:'Statistical model',c:'--accent'},ridge:{n:'Ridge regression (+ Brent)',k:'Machine-learning model',c:'--amber'}};
+const wf=k=>mean(D.folds.map(f=>f[k]));
+function met(k){const y=D.bt.actual,p=D.bt[k],e=y.map((v,i)=>v-p[i]);
+ return {mae:mean(e.map(Math.abs)),rmse:Math.sqrt(mean(e.map(x=>x*x))),mape:100*mean(e.map((x,i)=>Math.abs(x)/y[i])),wf:wf(k)};}
+const MT={naive:met('naive'),arx:met('arx'),ridge:met('ridge')};
+const wins={arx:0,ridge:0};D.bt.actual.forEach((y,i)=>{const a=Math.abs(y-D.bt.arx[i]),r=Math.abs(y-D.bt.ridge[i]);if(a<r)wins.arx++;else if(r<a)wins.ridge++;});
+let c1,c2,c3,c4;
+const sc=(x,y)=>({x:{title:{display:!!x,text:x,color:css('--muted')},ticks:{color:css('--muted'),maxTicksLimit:7},grid:{color:css('--line')}},y:{title:{display:true,text:y,color:css('--muted')},ticks:{color:css('--muted')},grid:{color:css('--line')}}});
+const leg=()=>({legend:{labels:{color:css('--ink')}}});
+function read(){const v={};for(const i of ids)v[i]=parseFloat($(i).value);return v;}
+function setLatest(){for(const i of ids)$(i).value=D.last[i];}
+function run(){
+ const v=read();
+ if(ids.some(i=>!isFinite(v[i])||v[i]<=0))return;
+ const r=calc(v);$('out').hidden=false;
+ const P={arx:r.arx,ridge:r.ridge};
+ const best=MT.arx.wf<=MT.ridge.wf?'arx':'ridge';
+ $('pair').innerHTML=['arx','ridge'].map(k=>{const ch=P[k]-v.p1,e=MT[k].wf;
+  return `<div class="m" style="--c:var(${M[k].c})"><small>${M[k].k}</small><h3>${M[k].n}</h3><b>Rs ${f2(P[k])}</b><span>${sg(ch)} vs last week (${(ch>=0?'+':'−')+Math.abs(100*ch/v.p1).toFixed(2)}%)</span><span>Likely range: Rs ${f2(P[k]-e)} to Rs ${f2(P[k]+e)}</span></div>`;}).join('');
+ $('base').textContent='For reference, simply repeating last week’s price would give Rs '+f2(r.naive)+'. The two models differ by Rs '+f2(Math.abs(r.arx-r.ridge))+'.';
+ const a=parseFloat($('act').value);
+ if(isFinite(a)&&a>0){const ea=Math.abs(P.arx-a),er=Math.abs(P.ridge-a),w=ea<er?M.arx.n:(er<ea?M.ridge.n:null);
+  $('actbox').innerHTML=`<div class="act"><b>Scored against the actual price (Rs ${f2(a)}):</b> ARIMAX was off by Rs ${f2(ea)}, ridge regression by Rs ${f2(er)}. ${w?w+' was closer.':'They were equally close.'}</div>`;}
+ else $('actbox').innerHTML='';
+ const warn=[];
+ if(ids.slice(0,3).some(i=>v[i]<D.range.petrol_price[0]||v[i]>D.range.petrol_price[1]))warn.push('Your petrol prices are outside the Rs '+D.range.petrol_price[0].toFixed(0)+' to '+D.range.petrol_price[1].toFixed(0)+' range the models were trained on.');
+ if(ids.slice(3).some(i=>v[i]<D.range.brent_usd[0]||v[i]>D.range.brent_usd[1]))warn.push('Your Brent prices are outside the $'+D.range.brent_usd[0].toFixed(0)+' to $'+D.range.brent_usd[1].toFixed(0)+' range the models were trained on.');
+ const brT=100*(v.b1-v.b4)/v.b4,gap=Math.abs(r.arx-r.ridge),mid=(r.arx+r.ridge)/2-v.p1;
+ const dir=Math.abs(mid)<0.05?'roughly flat':(mid>0?'a rise':'a fall');
+ let t=`<p><b>Summary.</b> Both models expect ${dir} next week, around Rs ${f2((r.arx+r.ridge)/2)} per litre against Rs ${f2(v.p1)} last week.</p>`;
+ t+=`<p><b>What is driving the ARIMA model.</b> Crude oil ${Math.abs(r.brentPush)<0.005?'adds almost nothing':(r.brentPush>0?'pushes the price up by Rs '+f2(r.brentPush):'pulls the price down by Rs '+f2(-r.brentPush))}, and recent price momentum ${Math.abs(r.momentum)<0.005?'adds almost nothing':(r.momentum>0?'adds Rs '+f2(r.momentum):'subtracts Rs '+f2(-r.momentum))}. Brent moved ${brT>=0?'up':'down'} ${Math.abs(brT).toFixed(1)}% over the last three weeks.</p>`;
+ t+=`<p><b>Agreement.</b> ${gap<0.3?'The models are within Rs '+f2(gap)+' of each other, which adds some confidence.':'The models differ by Rs '+f2(gap)+', so treat the result with extra caution.'}</p>`;
+ t+=`<p><b>Which has been more accurate?</b> Over five test periods, ${M[best].n} had the lower average error (Rs ${f2(MT[best].wf)} vs Rs ${f2(MT[best==='arx'?'ridge':'arx'].wf)}). See the accuracy comparison below.</p>`;
+ $('an').innerHTML=warn.map(w=>`<div class="warn">${w}</div>`).join('')+t;
+ draw(v,P);
+}
+function draw(v,P){
+ const n=52,L=D.hist_dates.slice(-n),H=D.hist_p.slice(-n);
+ if(c1)c1.destroy();
+ const pt=(k,c)=>({label:M[k].n,data:Array(n).fill(null).concat([P[k]]),borderColor:css(c),backgroundColor:css(c),pointRadius:7,showLine:false});
+ c1=new Chart('c1',{type:'line',data:{labels:L.concat(['Next week']),datasets:[{label:'Actual petrol price',data:H.concat([null]),borderColor:css('--ink'),borderWidth:2,pointRadius:0,tension:.15},pt('arx','--accent'),pt('ridge','--amber')]},options:{maintainAspectRatio:false,plugins:leg(),scales:sc('','Rs per litre')}});
+ const xs=[],ya=[],yr=[];
+ for(let s=-20;s<=20;s+=2){const r=calc({...v,b1:v.b1+s});xs.push((s>0?'+':'')+s);ya.push(r.arx);yr.push(r.ridge);}
+ if(c2)c2.destroy();
+ c2=new Chart('c2',{type:'line',data:{labels:xs,datasets:[{label:M.arx.n,data:ya,borderColor:css('--accent'),borderWidth:2,pointRadius:0},{label:M.ridge.n,data:yr,borderColor:css('--amber'),borderWidth:2,pointRadius:0}]},options:{maintainAspectRatio:false,plugins:leg(),scales:sc('Change in last week’s Brent price (USD)','Forecast, Rs per litre')}});
+}
+function acc(){
+ const rows=[['arx',M.arx.n],['ridge',M.ridge.n],['naive','Repeat last week (baseline)']];
+ const cols=['mae','rmse','mape','wf'];
+ const mn={};cols.forEach(c=>mn[c]=Math.min(MT.arx[c],MT.ridge[c]));
+ $('acc').innerHTML='<tr><th>Model</th><th>MAE</th><th>RMSE</th><th>MAPE %</th><th>Walk-forward RMSE</th><th>Weeks closer</th></tr>'+
+  rows.map(([k,n])=>`<tr><td>${n}</td>`+cols.map(c=>`<td class="${k!=='naive'&&MT[k][c]===mn[c]?'b':''}">${MT[k][c].toFixed(c==='mape'?2:3)}</td>`).join('')+`<td>${k==='naive'?'–':wins[k]+' of '+D.bt.actual.length}</td></tr>`).join('');
+ const lo=MT.arx.rmse<MT.ridge.rmse?'arx':'ridge',w2=MT.arx.wf<MT.ridge.wf?'arx':'ridge',lm=MT.arx.mae<MT.ridge.mae?'arx':'ridge';
+ $('verdict').textContent='Lower numbers are better; the better of the two models is highlighted. On the backtest, '+M[lo].n+' has the lower RMSE and '+M[lm].n+' the lower MAE; across the five walk-forward periods the average RMSE is '+(Math.abs(MT.arx.wf-MT.ridge.wf)<0.01?'nearly identical for both (Rs '+MT.arx.wf.toFixed(3)+' vs Rs '+MT.ridge.wf.toFixed(3)+')':M[w2].n+' ahead')+'. Both beat the baseline by roughly '+(100*(1-Math.max(MT.arx.wf,MT.ridge.wf)/MT.naive.wf)).toFixed(0)+'% or more.';
+}
+function accCharts(){
+ [c3,c4].forEach(c=>c&&c.destroy());
+ const b=D.bt,ds=(l,d,c,w,dash)=>({label:l,data:d,borderColor:css(c),borderWidth:w,pointRadius:0,tension:.15,borderDash:dash||[]});
+ c3=new Chart('c3',{type:'line',data:{labels:b.dates,datasets:[ds('Actual',b.actual,'--ink',2.5),ds(M.arx.n,b.arx,'--accent',2,[6,4]),ds(M.ridge.n,b.ridge,'--amber',2,[6,4])]},options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:leg(),scales:sc('','Rs per litre')}});
+ const bar=(l,k,c)=>({label:l,data:D.folds.map(f=>f[k]),backgroundColor:css(c),borderRadius:3});
+ c4=new Chart('c4',{type:'bar',data:{labels:D.folds.map(f=>'From '+f.start),datasets:[bar('Repeat last week','naive','--line'),bar(M.arx.n,'arx','--accent'),bar(M.ridge.n,'ridge','--amber')]},options:{maintainAspectRatio:false,plugins:leg(),scales:sc('','RMSE (Rs)')}});
+}
+$('go').onclick=run;$('reset').onclick=()=>{setLatest();$('act').value='';run();};
+[...ids,'act'].forEach(i=>$(i).addEventListener('input',()=>{if(!$('out').hidden)run();}));
+setLatest();acc();
+if(typeof Chart==='undefined'){$('go').insertAdjacentHTML('afterend','<span> Charts could not load. Check your connection and reload.</span>');}
+else{accCharts();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{accCharts();if(!$('out').hidden)run();});}
+</script>
+</body>
+</html>
